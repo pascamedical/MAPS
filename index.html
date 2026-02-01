@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kenya Counties — Health Facilities Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root{
+      --blue:#0B5ED7;
+      --blue-dark:#1366E8;
+      --border:#e7edf5;
+      --text:#0b0b0b;
+      --muted:#556070;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text);background:#fff}
+
+    .container{
+      max-width:1140px;
+      margin:24px auto;
+      padding:0 24px;
+    }
+    header h1{margin:0 0 6px;font-size:24px}
+    header p{margin:0;color:var(--muted)}
+
+    #kenyaMap{
+      height:520px;
+      border:0px solid var(--border);
+      border-radius:12px;
+      box-shadow:0 8px 22px rgba(0,0,0,0.06);
+      overflow:hidden;
+      margin-top:16px;
+    }
+    .legend{
+      margin-top:10px;
+      color:var(--muted);
+      font-size:12px;
+    }
+    .map-link{
+      color:var(--blue);
+      text-decoration:none;
+      font-weight:600;
+    }
+    .map-link:hover{text-decoration:underline}
+
+    /* Facility sections (targets for links) */
+    .facilities{
+      margin:28px 0;
+      border-top:1px solid var(--border);
+      padding-top:20px;
+    }
+    .facility{
+      padding:10px 0;
+      border-bottom:1px dashed var(--border);
+    }
+    .facility h3{margin:0 0 6px;font-size:16px}
+    .facility small{color:var(--muted)}
+
+    @media (max-width:720px){
+      #kenyaMap{height:420px}
+    }
+    #facility-sections { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Kenya Counties — Health Facilities</h1>
+      <p>Click a county marker to open facility links, then jump to details below.</p>
+    </header>
+
+    <div id="kenyaMap" role="region" aria-label="Kenya counties and facilities"></div>
+    <div class="legend">Base map © OpenStreetMap contributors</div>
+
+    <section class="facilities" id="facility-sections" aria-label="Facility details"></section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // County markers + facility links
+    const counties = [
+      { name: 'Busia',     lat: 0.460, lng: 34.110, facilities: [
+        { id: 'kocholia', name: 'Kocholia Sub County Hospital' },
+        { id: 'alupe',    name: 'Alupe Sub County Referral Hospital' }
+      ]},
+      { name: 'Bungoma',   lat: 0.570, lng: 34.560, facilities: [
+        { id: 'cheptais',  name: 'Cheptais Sub County Hospital' },
+        { id: 'bumula',    name: 'Bumula Sub County Hospital' }
+      ]},
+      { name: 'Kakamega',  lat: 0.282, lng: 34.751, facilities: [
+        { id: 'butere',    name: 'Butere Sub County Hospital' },
+        { id: 'likuyani',  name: 'Likuyani Sub County Hospital' }
+      ]},
+      { name: 'Trans Nzoia', lat: 1.015, lng: 35.006, facilities: [
+        { id: 'kwanza',    name: 'Kwanza Sub County Hospital' }
+      ]},
+      { name: 'Nandi',     lat: 0.205, lng: 35.096, facilities: [
+        { id: 'mosoriot',  name: 'Mosoriot Sub County Hospital' },
+        { id: 'kaptumo',   name: 'Kaptumo Sub County Hospital' }
+      ]},
+      { name: 'Migori',    lat: -1.063, lng: 34.473, facilities: [
+        { id: 'isebania',  name: 'Isebania Sub County Hospital' },
+        { id: 'kegonga',   name: 'Kegonga Sub County Hospital' }
+      ]},
+      { name: 'Kisii',     lat: -0.677, lng: 34.773, facilities: [
+        { id: 'nyacheki',  name: 'Nyacheki Sub County Hospital' },
+        { id: 'marani',    name: 'Marani District Hospital' }
+      ]},
+      { name: 'Bomet',     lat: -0.786, lng: 35.342, facilities: [
+        { id: 'koiwa',     name: 'Koiwa Sub County Hospital' }
+      ]},
+      { name: 'Kericho',   lat: -0.368, lng: 35.273, facilities: [
+        { id: 'londiani',  name: 'Londiani Sub County Hospital' },
+        { id: 'sigowet',   name: 'Sigowet Sub County Hospital' }
+      ]},
+      { name: 'Kajiado',   lat: -1.853, lng: 36.776, facilities: [
+        { id: 'kitengela', name: 'Kitengela Sub County Hospital' },
+        { id: 'rongai',    name: 'Ongata Rongai Sub County Hospital' }
+      ]},
+      { name: 'Taita Taveta', lat: -3.40, lng: 38.40, facilities: [
+        { id: 'voi-moi',    name: 'Moi District Hospital Voi' },
+        { id: 'taveta',     name: 'Taveta District Hospital' }
+      ]},
+      { name: 'Machakos', lat: -1.45, lng: 37.27, facilities: [
+        { id: 'kimiti',     name: 'Kimiti Level 4 Hospital' }
+      ]},
+      { name: 'Makueni', lat: -1.78, lng: 37.62, facilities: [
+        { id: 'mutyambua',  name: 'Mutyambua Sub County Hospital' },
+        { id: 'makindu',    name: 'Makindu Sub County Hospital' }
+      ]},
+      { name: 'Nakuru', lat: -0.30, lng: 36.07, facilities: [
+        { id: 'subukia',    name: 'Subukia Sub County Hospital' },
+        { id: 'molo',       name: 'Molo Sub County Hospital' }
+      ]},
+      { name: 'Kiambu', lat: -1.12, lng: 36.83, facilities: [
+        { id: 'kihara',     name: 'Kihara Sub County Hospital' },
+        { id: 'igegania',   name: 'Igegania Sub County Hospital' }
+      ]},
+      { name: 'Murang\'a', lat: -0.72, lng: 36.98, facilities: [
+        { id: 'kandara',    name: 'Kandara Sub County Hospital' },
+        { id: 'muriranjas', name: 'Muriranjas Sub County Hospital' }
+      ]},
+      { name: 'Kitui', lat: -1.37, lng: 38.01, facilities: [
+        { id: 'mutomo',     name: 'Mutomo Sub County Hospital' }
+      ]},
+      { name: 'Kilifi', lat: -3.63, lng: 39.85, facilities: [
+        { id: 'rabai',      name: 'Rabai Sub County Hospital' },
+        { id: 'mariakani',  name: 'Mariakani District Hospital' },
+        { id: 'malindi',    name: 'Malindi District Hospital' }
+      ]},
+      { name: 'Kwale', lat: -4.18, lng: 39.45, facilities: [
+        { id: 'lungalunga', name: 'Lungalunga Sub County Hospital' },
+        { id: 'kwale',      name: 'Kwale Sub County Hospital' },
+        { id: 'kinango',    name: 'Kinango Sub County Hospital' }
+      ]},
+    ];
+
+    // Initialize map centered over Kenya
+    const map = L.map('kenyaMap', { zoomControl: true }).setView([-0.3, 36.8], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Marker style
+    const style = { radius: 8, color: '#1366E8', weight: 2, fillColor: '#0B5ED7', fillOpacity: 0.85 };
+
+    // Fit map to markers
+    const bounds = [];
+    counties.forEach(c => bounds.push([c.lat, c.lng]));
+
+    // Add markers with popups listing facility links
+    counties.forEach(c => {
+      const marker = L.circleMarker([c.lat, c.lng], style).addTo(map);
+      const links = c.facilities
+        .map(f => `<a class="map-link" href="#facility-${f.id}">${f.name}</a>`)
+        .join('<br>');
+      marker.bindPopup(`<strong>${c.name} County</strong><br>${links}`);
+    });
+
+    if (bounds.length) {
+      map.fitBounds(bounds, { padding: [20, 20] });
+    }
+
+    // Render simple facility sections (targets for popup links)
+    const container = document.getElementById('facility-sections');
+    counties.forEach(c => {
+      c.facilities.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'facility';
+        div.id = `facility-${f.id}`;
+        div.innerHTML = `
+          <h3>${f.name}</h3>
+          <small>County: ${c.name}</small>
+          <p style="margin:6px 0 0;color:#556070">
+            Placeholder details. Replace with service hours, contacts, and directions.
+          </p>
+        `;
+        container.appendChild(div);
+      });
+    });
+
+    // Smooth scroll for in-page facility links
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a.map-link');
+      if (!a) return;
+      const id = a.getAttribute('href').slice(1);
+      const target = document.getElementById(id);
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  </script>
+</body>
+</html>
